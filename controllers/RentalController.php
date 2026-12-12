@@ -12,6 +12,9 @@ use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\filters\VerbFilter;
 use yii\helpers\ArrayHelper;
+use yii\filters\AccessControl;
+use yii\web\ForbiddenHttpException;
+
 
 /**
  * RentalController implements the CRUD actions for Rental model.
@@ -22,19 +25,28 @@ class RentalController extends Controller
      * @inheritDoc
      */
     public function behaviors()
-    {
-        return array_merge(
-            parent::behaviors(),
-            [
-                'verbs' => [
-                    'class' => VerbFilter::className(),
-                    'actions' => [
-                        'delete' => ['POST'],
+{
+    return array_merge(
+        parent::behaviors(),
+        [
+            'access' => [
+                'class' => AccessControl::class,
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'roles' => ['@'],
                     ],
                 ],
-            ]
-        );
-    }
+            ],
+            'verbs' => [
+                'class' => VerbFilter::class,
+                'actions' => [
+                    'delete' => ['POST'],
+                ],
+            ],
+        ]
+    );
+}
 
     /**
      * Lists all Rental models.
@@ -71,21 +83,25 @@ class RentalController extends Controller
      * @return string|\yii\web\Response
      */
     public function actionCreate()
-{
-    $model = new Rental();
-
-    if ($model->load(Yii::$app->request->post()) && $model->save()) {
-        Yii::$app->session->setFlash('success', 'Заявка на аренду успешно создана.');
-        return $this->redirect(['view', 'id' => $model->id]);
+    {
+        $model = new Rental();
+    
+        if (!Yii::$app->user->identity->isAdmin()) {
+            $model->user_id = Yii::$app->user->id;
+        }
+    
+        if ($model->load(Yii::$app->request->post()) && $model->save()) {
+            Yii::$app->session->setFlash('success', 'Заявка на аренду успешно создана.');
+            return $this->redirect(['view', 'id' => $model->id]);
+        }
+    
+        return $this->render('create', [
+            'model' => $model,
+            'bikes' => ArrayHelper::map(Bike::find()->all(), 'id', 'name'),
+            'statuses' => ArrayHelper::map(RentalStatus::find()->all(), 'id', 'status'),
+            'users' => ArrayHelper::map(User::find()->all(), 'id', 'email'),
+        ]);
     }
-
-    return $this->render('create', [
-        'model' => $model,
-        'bikes' => ArrayHelper::map(Bike::find()->all(), 'id', 'name'),
-        'statuses' => ArrayHelper::map(RentalStatus::find()->all(), 'id', 'status'),
-        'users' => ArrayHelper::map(User::find()->all(), 'id', 'email'),
-    ]);
-}
     /**
      * Updates an existing Rental model.
      * If update is successful, the browser will be redirected to the 'view' page.
@@ -95,6 +111,11 @@ class RentalController extends Controller
      */
     public function actionUpdate($id)
     {
+        $model = $this->findModel($id);
+
+        if (!Yii::$app->user->identity->isAdmin() && $model->user_id != Yii::$app->user->id) {
+        throw new ForbiddenHttpException ('Вы не можете редактировать чужую заявку.');
+        }
         $model = $this->findModel($id);
 
         if ($this->request->isPost && $model->load($this->request->post()) && $model->save()) {
@@ -135,4 +156,6 @@ class RentalController extends Controller
 
         throw new NotFoundHttpException('The requested page does not exist.');
     }
+
+    
 }

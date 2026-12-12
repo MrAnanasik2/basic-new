@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Rental;
@@ -39,34 +40,36 @@ class RentalSearch extends Rental
      *
      * @return ActiveDataProvider
      */
-    public function search($params, $formName = null)
-    {
-        $query = Rental::find();
+    public function search($params)
+{
+    $query = Rental::find();
 
-        // add conditions that should always apply here
+    $dataProvider = new ActiveDataProvider([
+        'query' => $query,
+    ]);
 
-        $dataProvider = new ActiveDataProvider([
-            'query' => $query,
-        ]);
+    $this->load($params);
 
-        $this->load($params, $formName);
-
-        if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
-            return $dataProvider;
-        }
-
-        // grid filtering conditions
-        $query->andFilterWhere([
-            'id' => $this->id,
-            'user_id' => $this->user_id,
-            'bike_id' => $this->bike_id,
-            'start_time' => $this->start_time,
-            'end_time' => $this->end_time,
-            'status_id' => $this->status_id,
-        ]);
-
+    if (!$this->validate()) {
         return $dataProvider;
     }
+
+    // Фильтрация по роли
+    $currentUser = Yii::$app->user->identity;
+    if ($currentUser && !$currentUser->isAdmin()) {
+        // Обычный пользователь видит только свои заявки
+        $query->andWhere(['user_id' => $currentUser->id]);
+    }
+
+    $query->andFilterWhere([
+        'id' => $this->id,
+        'user_id' => $this->user_id,
+        'bike_id' => $this->bike_id,
+        'status_id' => $this->status_id,
+        'start_time' => $this->start_time,
+        'end_time' => $this->end_time,
+    ]);
+
+    return $dataProvider;
+}
 }

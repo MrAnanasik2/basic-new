@@ -37,35 +37,51 @@ AppAsset::register($this);
         ],
     ]);
 
-    echo Nav::widget([
-        'options' => ['class' => 'navbar-nav'],
-        'items' => [
-            ['label' => 'Главная', 'url' => ['/site/index']],
-            ['label' => 'Велосипеды', 'url' => ['/bike']],
-            ['label' => 'Контакт', 'url' => ['/site/contact']],
-            Yii::$app->user->isGuest ? (
-                ['label' => 'Войти', 'url' => ['/site/login']]
-            ) : (
-                '<li>'
-                . Html::beginForm(['/site/logout'], 'post', ['class' => 'form-inline'])
-                . Html::submitButton(
-                    'Выйти (' . Yii::$app->user->identity->username . ')',
-                    ['class' => 'btn btn-link logout text-white']
-                )
-                . Html::endForm()
-                . '</li>'
-            )
-        ],
-    ]);
+    
+$items = [
+    ['label' => 'Главная', 'url' => ['/site/index']],
+    ['label' => 'Велосипеды', 'url' => ['/bike']],
+    ['label' => 'Контакт', 'url' => ['/site/contact']],
+    ['label' => 'Создать заявку', 'url' => ['/rental/create']],
+];
 
-    NavBar::end();
-    ?>
+if (!Yii::$app->user->isGuest && Yii::$app->user->identity->isAdmin()) {
+    $items[] = ['label' => 'Админ-панель', 'url' => ['/admin/index']];
+}
+
+if (Yii::$app->user->isGuest) {
+    $items[] = ['label' => 'Войти', 'url' => ['/site/login']];
+} else {
+    $items[] = '<li>'
+        . Html::beginForm(['/site/logout'], 'post', ['class' => 'form-inline'])
+        . Html::submitButton(
+            'Выйти (' . Html::encode(Yii::$app->user->identity->name ?: Yii::$app->user->identity->email) . ')',
+            ['class' => 'btn btn-link logout text-white']
+        )
+        . Html::endForm()
+        . '</li>';
+}
+
+echo Nav::widget([
+    'options' => ['class' => 'navbar-nav ml-auto'],
+    'items' => $items,
+    'encodeLabels' => false, // важно: последний пункт — HTML, не должен кодироваться
+]);
+?>
 </header>
 
 
 
 
 <main class="container mt-5 pt-5">
+    <?= Alert::widget() ?>
+    <?php foreach (Yii::$app->session->getAllFlashes() as $type => $messages): ?>
+    <?php foreach ($messages as $message): ?>
+        <div class="alert alert-<?= $type === 'error' ? 'danger' : 'success' ?>">
+            <?= Html::encode($message) ?>
+        </div>
+    <?php endforeach; ?>
+<?php endforeach; ?>
     <?= $content ?>
 </main>
 
